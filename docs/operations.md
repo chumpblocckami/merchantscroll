@@ -6,7 +6,7 @@ logs, and how to tell a real failure from an upstream hiccup.
 ## The Workflow
 
 `.github/workflows/run-crawler.yml` defines a single workflow named **Hedron
-Crawler**. It is scheduled four times an hour (`cron: '7,22,37,52 * * * *'`,
+Crawler**. It is scheduled four times an hour (`cron: '9,24,39,54 * * * *'`,
 offset from `:00` because GitHub delays jobs that pile up on the hour) and
 can also be triggered by hand via `workflow_dispatch`. GitHub may still skip
 or delay scheduled runs on public repositories; the extra ticks are there so

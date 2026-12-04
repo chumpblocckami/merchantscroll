@@ -6,7 +6,9 @@ on:
     branches: [main]
   schedule:
     # Offset from :00 — GitHub delays workflows that pile up on the hour.
-    - cron: '7,22,37,52 * * * *'
+    # Minutes moved on 2026-12-04 so GitHub re-registers the schedule actor
+    # after it stopped launching this cron.
+    - cron: '9,24,39,54 * * * *'
 
 concurrency:
   group: hedron-crawler
