@@ -6,11 +6,14 @@ enriches with color data, updates the index, and writes the info.json
 timestamp.
 """
 
+import html
 import json
 import os
+import shutil
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlencode
 
 import requests
 
@@ -51,6 +54,9 @@ INDEX_PATH = Path("assets/pauper/index.json")
 INFO_PATH = Path("assets/pauper/info.json")
 CARD_ART_PATH = Path("assets/pauper/card-art.json")
 CARD_ART_UNRESOLVED = "_unresolved"
+SHARE_DIR = Path("d")
+SITE_URL = "https://merchant-scroll.com"
+COLOR_NAMES = {"W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Green"}
 
 
 def discover_pauper_urls() -> list[str]:
@@ -338,6 +344,73 @@ def _art_count(payload: dict) -> int:
     return sum(1 for key in payload if key != CARD_ART_UNRESOLVED)
 
 
+def deck_share_text(tournament: dict, deck: dict) -> tuple[str, str]:
+    """Return the ``(title, description)`` a link preview shows for one deck."""
+    player = deck.get("player") or "Unknown player"
+    title = f"{deck.get('archetype') or 'Pauper deck'} by {player}"
+
+    colors = [COLOR_NAMES[c] for c in "WUBRG" if c in (deck.get("colors") or [])]
+    results = []
+    if (wins := deck.get("wins")) and "wins" in wins:
+        results.append(f"{wins['wins']}-{wins.get('losses', 0)}")
+    if rank := deck.get("final_rank"):
+        suffix = "th" if 10 <= rank % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(rank % 10, "th")
+        results.append(f"{rank}{suffix} place")
+    event = ", ".join(
+        p for p in (tournament.get("description"), (tournament.get("starttime") or "")[:10]) if p
+    )
+    parts = ["/".join(colors) or "Colorless", " · ".join(results), event]
+    return title, " · ".join(p for p in parts if p)
+
+
+def rebuild_share_pages(raw_dir: Path = RAW_DIR, out_dir: Path = SHARE_DIR) -> int:
+    """Write one static page per deck so shared links preview that deck.
+
+    Link-preview crawlers read ``og:`` tags without running JavaScript, so the
+    single ``index.html`` can only ever preview the site itself. Each page at
+    ``d/<site_name>/<n>.html`` (``n`` = position in the raw file) carries the
+    deck's own tags and sends browsers on to the deck in the main app.
+    """
+    shutil.rmtree(out_dir, ignore_errors=True)
+    image = f"{SITE_URL}/assets/preview.jpg"
+    count = 0
+    for path in sorted(raw_dir.glob("*.json")):
+        tournament = json.loads(path.read_text(encoding="utf-8"))
+        site = tournament.get("site_name") or path.stem
+        (out_dir / site).mkdir(parents=True, exist_ok=True)
+        for i, deck in enumerate(tournament.get("decklists") or []):
+            title, desc = (html.escape(s) for s in deck_share_text(tournament, deck))
+            query = urlencode({"site": site, "player": deck.get("player") or "", "deck": i})
+            target = f"/?{query}"
+            url = html.escape(f"{SITE_URL}/{out_dir.as_posix()}/{site}/{i}.html")
+            (out_dir / site / f"{i}.html").write_text(
+                f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Merchant Scroll">
+<meta property="og:url" content="{url}">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:image" content="{image}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{title}">
+<meta name="twitter:description" content="{desc}">
+<meta name="twitter:image" content="{image}">
+<script>location.replace({json.dumps(target)});</script>
+</head>
+<body><a href="{html.escape(target)}">{title}</a></body>
+</html>
+""",
+                encoding="utf-8",
+            )
+            count += 1
+    return count
+
+
 def rebuild_derived_artifacts(
     *,
     refresh_dictionary: bool = True,
@@ -354,6 +427,7 @@ def rebuild_derived_artifacts(
     4. Rebuild player and deck (meta) profiles
     5. Rebuild the metagame timeline
     6. Rebuild first-printing card art for the visual deck view
+    7. Rebuild the per-deck share pages that carry link-preview tags
 
     Returns a summary dict with ``classified``, ``normalized``, and
     ``index_changed`` keys.
@@ -373,6 +447,7 @@ def rebuild_derived_artifacts(
     rebuild_deck_profiles(raw_dir=raw_dir)
     rebuild_metagame_timeline(raw_dir=raw_dir)
     rebuild_card_art(raw_dir=raw_dir)
+    rebuild_share_pages(raw_dir=raw_dir)
 
     if write_timestamp:
         write_info()

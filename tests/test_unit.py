@@ -1597,6 +1597,45 @@ class TestDerivedArtifactDeterminism(unittest.TestCase):
         self.assertEqual(first, second)
 
 
+class TestSharePages(unittest.TestCase):
+    """Each deck gets a static page whose preview names deck, colors and result."""
+
+    def test_page_carries_deck_preview_and_redirect(self):
+        import tempfile
+        from pathlib import Path
+
+        from src import pipeline
+
+        tournament = {
+            "description": "Pauper Challenge 32",
+            "starttime": "2026-11-26 20:00:00.0",
+            "site_name": "pauper-challenge-32-2026-11-261",
+            "decklists": [
+                {"player": "a", "archetype": "Bogles"},
+                {
+                    "player": "Tom & <Jerry>",
+                    "archetype": "Jund Wildfire",
+                    "colors": ["R", "G", "B"],
+                    "wins": {"wins": "6", "losses": "2"},
+                    "final_rank": 2,
+                },
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            raw, out = Path(tmp) / "raw", Path(tmp) / "d"
+            raw.mkdir()
+            (raw / "t.json").write_text(json.dumps(tournament))
+            self.assertEqual(pipeline.rebuild_share_pages(raw_dir=raw, out_dir=out), 2)
+            page = (out / tournament["site_name"] / "1.html").read_text()
+
+        self.assertIn('content="Jund Wildfire by Tom &amp; &lt;Jerry&gt;"', page)
+        self.assertIn(
+            'content="Black/Red/Green · 6-2 · 2nd place · Pauper Challenge 32, 2026-11-26"', page
+        )
+        self.assertIn("deck=1", page)
+        self.assertNotIn("<Jerry>", page)
+
+
 PAUPERWAVE_LISTING = [
     {"name": "2026-07-11-paupergeddon.md"},
     {"name": "0000-template.md"},
