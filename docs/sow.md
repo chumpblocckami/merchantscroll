@@ -305,7 +305,7 @@ The crawler runs as a GitHub Actions workflow on a cron schedule (every hour). T
 
 - OpenGraph and Twitter Card meta tags for link previews
 - JSON-LD structured data (WebSite schema)
-- Canonical URL: `https://merchant-scroll.com/`
+- Canonical URL: `https://www.mttmzz.it/merchantscroll/`
 - Descriptive `<title>` and `<meta description>`
 
 ### 9.3 Analytics
