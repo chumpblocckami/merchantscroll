@@ -55,7 +55,7 @@ INFO_PATH = Path("assets/pauper/info.json")
 CARD_ART_PATH = Path("assets/pauper/card-art.json")
 CARD_ART_UNRESOLVED = "_unresolved"
 SHARE_DIR = Path("d")
-SITE_URL = "https://merchant-scroll.com"
+SITE_URL = "https://www.mttmzz.it/merchantscroll"
 COLOR_NAMES = {"W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Green"}
 
 
@@ -381,7 +381,8 @@ def rebuild_share_pages(raw_dir: Path = RAW_DIR, out_dir: Path = SHARE_DIR) -> i
         for i, deck in enumerate(tournament.get("decklists") or []):
             title, desc = (html.escape(s) for s in deck_share_text(tournament, deck))
             query = urlencode({"site": site, "player": deck.get("player") or "", "deck": i})
-            target = f"/?{query}"
+            # Relative, because Pages serves the site under a project subpath.
+            target = f"../../?{query}"
             url = html.escape(f"{SITE_URL}/{out_dir.as_posix()}/{site}/{i}.html")
             (out_dir / site / f"{i}.html").write_text(
                 f"""<!doctype html>

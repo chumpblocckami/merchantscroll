@@ -1881,7 +1881,7 @@
     // Static page per deck (built by rebuild_share_pages) so link previews
     // show the deck rather than the site; it redirects back here.
     function deckShareUrl(entry) {
-      return new URL(`/d/${entry.siteName}/${entry.deckIndex}.html`, location.origin).href;
+      return new URL(`d/${entry.siteName}/${entry.deckIndex}.html`, location.href).href;
     }
 
     async function shareDeck(entry) {
