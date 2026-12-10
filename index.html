@@ -1878,11 +1878,10 @@
     }
 
     /* ── Share ── */
+    // Static page per deck (built by rebuild_share_pages) so link previews
+    // show the deck rather than the site; it redirects back here.
     function deckShareUrl(entry) {
-      const url = new URL(location.pathname, location.origin);
-      url.searchParams.set("site", entry.siteName);
-      url.searchParams.set("player", entry.player);
-      return url.href;
+      return new URL(`/d/${entry.siteName}/${entry.deckIndex}.html`, location.origin).href;
     }
 
     async function shareDeck(entry) {
@@ -2134,15 +2133,16 @@
       const name = data.description || data.name || "";
       const date = data.starttime || data.publish_date || "";
       const before = allDecks.length;
-      for (const dl of (data.decklists || [])) {
+      (data.decklists || []).forEach((dl, deckIndex) => {
         allDecks.push({
           tournamentName: name,
           tournamentDate: date,
           siteName,
+          deckIndex,
           player: dl.player,
           decklist: dl,
         });
-      }
+      });
       loadedTournaments.add(siteName);
       if (allDecks.length > before) {
         allDecks.sort((a, b) => {
@@ -2669,17 +2669,22 @@
           const params = new URLSearchParams(window.location.search);
           const jumpSite = params.get("site");
           const jumpPlayer = params.get("player");
+          const jumpDeck = params.get("deck");
 
-          if (jumpSite && jumpPlayer) {
+          if (jumpSite && jumpPlayer !== null) {
             // Shared links outlive the year filter above.
             const jumpEntry = fullIndex.find((t) => t.site_name === jumpSite);
             if (jumpEntry && !tournamentIndex.includes(jumpEntry)) tournamentIndex.push(jumpEntry);
             await ensureTournamentLoaded(jumpSite);
             filteredDecks = allDecks;
-            const idx = filteredDecks.findIndex(
-              (d) => d.siteName === jumpSite
-                && d.player.toLowerCase() === jumpPlayer.toLowerCase()
-            );
+            // A player can 5-0 the same league twice, so the position wins.
+            const inSite = (d) => d.siteName === jumpSite;
+            let idx = filteredDecks.findIndex((d) => inSite(d) && String(d.deckIndex) === jumpDeck);
+            if (idx < 0) {
+              idx = filteredDecks.findIndex(
+                (d) => inSite(d) && (d.player || "").toLowerCase() === jumpPlayer.toLowerCase()
+              );
+            }
             if (idx >= 0) {
               deckIdx = idx;
               showDeck();
